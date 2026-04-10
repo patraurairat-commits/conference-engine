@@ -50,7 +50,7 @@ export default function LeadList({ leads, source, onSendOutreach, onUndoOutreach
   const lowCount = leads.filter((l) => l.tier === 'low').length
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="flex flex-col">
       {/* Stats bar */}
       <div
         className="flex items-center gap-3 px-5 py-3 flex-shrink-0"
@@ -114,7 +114,7 @@ export default function LeadList({ leads, source, onSendOutreach, onUndoOutreach
       </div>
 
       {/* Lead cards */}
-      <div className="flex-1 overflow-y-auto px-5 pb-5 space-y-2">
+      <div className="px-5 pb-5 space-y-2">
         {filtered.map((lead) => {
           const t = tierColors[lead.tier]
           const expanded = expandedId === lead.id

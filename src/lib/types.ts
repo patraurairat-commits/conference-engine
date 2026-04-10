@@ -1,4 +1,6 @@
 export type Tier = 'high' | 'medium' | 'low'
+export type PostConferenceTier = 'hot' | 'warm' | 'cold'
+export type FollowUpStage = 'day1' | 'day2' | 'day5' | 'day7' | 'day12'
 
 export type ScoredAttendee = {
   id: string
@@ -35,6 +37,16 @@ export type OutreachRecord = {
   sentAt: string
   meetingBooked: boolean
   notes: string
+  // Post-conference fields
+  isPostConference?: boolean
+  postTier?: PostConferenceTier
+  followUpStage?: string
+}
+
+export type PostConferenceLead = ScoredAttendee & {
+  postTier: PostConferenceTier
+  conferenceName: string
+  onSiteNotes: string
 }
 
 export type IcpWeights = {
@@ -46,11 +58,21 @@ export type IcpWeights = {
   mediumThreshold: number
 }
 
+export type PostConferenceTemplates = {
+  hotDay1: string
+  hotDay5: string
+  hotDay12: string
+  warmDay1: string
+  warmDay7: string
+  coldDay2: string
+}
+
 export type AppSettings = {
   templates: {
     decisionMaker: string
     directChampion: string
     indirectChampion: string
   }
+  postConferenceTemplates: PostConferenceTemplates
   icpWeights: IcpWeights
 }

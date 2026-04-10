@@ -3,7 +3,9 @@ import AttendeeAnalysis from './components/AttendeeAnalysis'
 import LeadList from './components/LeadList'
 import OutreachTracker from './components/OutreachTracker'
 import Settings from './components/Settings'
-import type { ScoredAttendee, OutreachRecord, AppSettings } from './lib/types'
+import PostConferenceUpload from './components/PostConferenceUpload'
+import PostConferenceLeadList from './components/PostConferenceLeadList'
+import type { ScoredAttendee, OutreachRecord, AppSettings, PostConferenceLead } from './lib/types'
 import { DEFAULT_SETTINGS } from './lib/defaults'
 
 const STORAGE_KEYS = {
@@ -12,6 +14,8 @@ const STORAGE_KEYS = {
   outreach: 'structured_outreach',
   settings: 'structured_settings',
   tab: 'structured_tab',
+  postLeads: 'structured_post_leads',
+  postConferenceName: 'structured_post_conf_name',
 }
 
 function loadFromStorage<T>(key: string, fallback: T): T {
@@ -27,6 +31,7 @@ const tabs = [
   { id: 'analysis', label: 'Attendee Analysis', shortLabel: 'Analysis' },
   { id: 'leads', label: 'Lead List', shortLabel: 'Leads' },
   { id: 'outreach', label: 'Outreach', shortLabel: 'Outreach' },
+  { id: 'post-conference', label: 'Post-Conference', shortLabel: 'Post-Conf' },
   { id: 'settings', label: 'Template Settings', shortLabel: 'Templates' },
 ]
 
@@ -35,9 +40,15 @@ function App() {
   const [leads, setLeads] = useState<ScoredAttendee[]>(() => loadFromStorage(STORAGE_KEYS.leads, []))
   const [source, setSource] = useState(() => loadFromStorage(STORAGE_KEYS.source, ''))
   const [outreach, setOutreach] = useState<OutreachRecord[]>(() => loadFromStorage(STORAGE_KEYS.outreach, []))
-  const [settings, setSettings] = useState<AppSettings>(() =>
-    loadFromStorage(STORAGE_KEYS.settings, structuredClone(DEFAULT_SETTINGS))
-  )
+  const [settings, setSettings] = useState<AppSettings>(() => {
+    const stored = loadFromStorage<AppSettings | null>(STORAGE_KEYS.settings, null)
+    if (stored && !stored.postConferenceTemplates) {
+      return { ...stored, postConferenceTemplates: structuredClone(DEFAULT_SETTINGS.postConferenceTemplates) }
+    }
+    return stored || structuredClone(DEFAULT_SETTINGS)
+  })
+  const [postLeads, setPostLeads] = useState<PostConferenceLead[]>(() => loadFromStorage(STORAGE_KEYS.postLeads, []))
+  const [postConferenceName, setPostConferenceName] = useState(() => loadFromStorage(STORAGE_KEYS.postConferenceName, ''))
 
   // Persist everything to localStorage on change
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.leads, JSON.stringify(leads)) }, [leads])
@@ -45,6 +56,8 @@ function App() {
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.outreach, JSON.stringify(outreach)) }, [outreach])
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings)) }, [settings])
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.tab, JSON.stringify(activeTab)) }, [activeTab])
+  useEffect(() => { localStorage.setItem(STORAGE_KEYS.postLeads, JSON.stringify(postLeads)) }, [postLeads])
+  useEffect(() => { localStorage.setItem(STORAGE_KEYS.postConferenceName, JSON.stringify(postConferenceName)) }, [postConferenceName])
 
   const handleResults = useCallback((newLeads: ScoredAttendee[], newSource: string) => {
     setLeads(newLeads)
@@ -70,6 +83,24 @@ function App() {
     setOutreach((prev) =>
       prev.map((r) => (r.id === id ? { ...r, notes } : r))
     )
+  }, [])
+
+  // Post-conference handlers
+  const handlePostResults = useCallback((newLeads: PostConferenceLead[], confName: string) => {
+    setPostLeads(newLeads)
+    setPostConferenceName(confName)
+    setActiveTab('leads')
+  }, [])
+
+  const handleUpdatePostLead = useCallback((id: string, updates: Partial<PostConferenceLead>) => {
+    setPostLeads((prev) =>
+      prev.map((l) => (l.id === id ? { ...l, ...updates } : l))
+    )
+  }, [])
+
+  const handlePostSendOutreach = useCallback((record: OutreachRecord) => {
+    setOutreach((prev) => [record, ...prev])
+    setActiveTab('outreach')
   }, [])
 
   return (
@@ -116,22 +147,23 @@ function App() {
 
       {/* Tab Bar */}
       <div
-        className="flex items-center gap-1 px-4 sm:px-6 pt-3 pb-0"
+        className="flex items-center gap-1 px-4 sm:px-6 pt-3 pb-0 overflow-x-auto"
         style={{ borderBottom: '1px solid #1e2e2e' }}
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id
+          const isPost = tab.id === 'post-conference'
           const count =
-            tab.id === 'leads' ? leads.length :
+            tab.id === 'leads' ? leads.length + postLeads.length :
             tab.id === 'outreach' ? outreach.length : 0
           return (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className="relative px-3 sm:px-4 py-2.5 text-xs sm:text-sm transition-colors outline-none"
+              className="relative px-3 sm:px-4 py-2.5 text-xs sm:text-sm transition-colors outline-none flex-shrink-0"
               style={{
                 fontFamily: "'IBM Plex Mono', monospace",
-                color: isActive ? '#e8f0ed' : '#4a6a6e',
+                color: isActive ? (isPost ? '#A78BFA' : '#e8f0ed') : (isPost ? '#6B5A8E' : '#4a6a6e'),
                 background: 'transparent',
                 border: 'none',
                 letterSpacing: '0.03em',
@@ -143,7 +175,7 @@ function App() {
               {isActive && (
                 <span
                   className="absolute bottom-0 left-0 right-0 h-[2px] rounded-t-full"
-                  style={{ background: '#B8CFC4' }}
+                  style={{ background: isPost ? '#A78BFA' : '#B8CFC4' }}
                 />
               )}
               {count > 0 && (
@@ -169,13 +201,37 @@ function App() {
           <AttendeeAnalysis onResults={handleResults} settings={settings} />
         )}
         {activeTab === 'leads' && (
-          <LeadList
-            leads={leads}
-            source={source}
-            onSendOutreach={handleSendOutreach}
-            onUndoOutreach={handleUndoOutreach}
-            settings={settings}
-          />
+          <div className="h-full overflow-y-auto">
+            {leads.length === 0 && postLeads.length === 0 ? (
+              <LeadList
+                leads={leads}
+                source={source}
+                onSendOutreach={handleSendOutreach}
+                onUndoOutreach={handleUndoOutreach}
+                settings={settings}
+              />
+            ) : (
+              <>
+                {leads.length > 0 && (
+                  <LeadList
+                    leads={leads}
+                    source={source}
+                    onSendOutreach={handleSendOutreach}
+                    onUndoOutreach={handleUndoOutreach}
+                    settings={settings}
+                  />
+                )}
+                <PostConferenceLeadList
+                  leads={postLeads}
+                  conferenceName={postConferenceName}
+                  onUpdateLead={handleUpdatePostLead}
+                  onSendOutreach={handlePostSendOutreach}
+                  onUndoOutreach={handleUndoOutreach}
+                  settings={settings}
+                />
+              </>
+            )}
+          </div>
         )}
         {activeTab === 'outreach' && (
           <OutreachTracker
@@ -184,6 +240,9 @@ function App() {
             onRemove={handleUndoOutreach}
             onUpdateNotes={handleUpdateNotes}
           />
+        )}
+        {activeTab === 'post-conference' && (
+          <PostConferenceUpload onResults={handlePostResults} settings={settings} />
         )}
         {activeTab === 'settings' && (
           <Settings settings={settings} onSave={setSettings} />

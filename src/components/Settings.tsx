@@ -11,7 +11,7 @@ type Props = {
 export default function Settings({ settings, onSave }: Props) {
   const [local, setLocal] = useState<AppSettings>(structuredClone(settings))
   const [saved, setSaved] = useState(false)
-  const [activeSection, setActiveSection] = useState<'templates' | 'scoring'>('templates')
+  const [activeSection, setActiveSection] = useState<'templates' | 'scoring' | 'post-templates'>('templates')
 
   const handleSave = () => {
     onSave(local)
@@ -31,23 +31,29 @@ export default function Settings({ settings, onSave }: Props) {
     <div className="flex flex-col h-full overflow-hidden">
       {/* Section toggle */}
       <div className="flex gap-2 px-5 py-3 flex-shrink-0" style={{ borderBottom: '1px solid #1e2e2e' }}>
-        {(['scoring', 'templates'] as const).map((s) => {
-          const active = activeSection === s
+        {([
+          { id: 'scoring' as const, label: 'ICP Scoring', isPost: false },
+          { id: 'templates' as const, label: 'Message Templates', isPost: false },
+          { id: 'post-templates' as const, label: 'Post-Conference', isPost: true },
+        ]).map((s) => {
+          const active = activeSection === s.id
           return (
             <button
-              key={s}
-              onClick={() => setActiveSection(s)}
+              key={s.id}
+              onClick={() => setActiveSection(s.id)}
               className="px-3 py-1 rounded-full text-xs"
               style={{
-                background: active ? 'rgba(53, 79, 82, 0.25)' : 'transparent',
-                border: `1px solid ${active ? '#354F52' : '#1e2e2e'}`,
-                color: active ? '#B8CFC4' : '#4a6a6e',
+                background: active
+                  ? (s.isPost ? 'rgba(167, 139, 250, 0.15)' : 'rgba(53, 79, 82, 0.25)')
+                  : 'transparent',
+                border: `1px solid ${active ? (s.isPost ? 'rgba(167, 139, 250, 0.4)' : '#354F52') : '#1e2e2e'}`,
+                color: active ? (s.isPost ? '#A78BFA' : '#B8CFC4') : (s.isPost ? '#6B5A8E' : '#4a6a6e'),
                 fontFamily: "'IBM Plex Mono', monospace",
                 cursor: 'pointer',
                 letterSpacing: '0.04em',
               }}
             >
-              {s === 'scoring' ? 'ICP Scoring' : 'Message Templates'}
+              {s.label}
             </button>
           )
         })}
@@ -65,6 +71,12 @@ export default function Settings({ settings, onSave }: Props) {
           <TemplateSettings
             templates={local.templates}
             onChange={(t) => setLocal({ ...local, templates: t })}
+          />
+        )}
+        {activeSection === 'post-templates' && (
+          <PostConferenceTemplateSettings
+            templates={local.postConferenceTemplates}
+            onChange={(t) => setLocal({ ...local, postConferenceTemplates: t })}
           />
         )}
       </div>
@@ -350,11 +362,13 @@ function TemplateEditor({
   description,
   value,
   onChange,
+  isPost = false,
 }: {
   label: string
   description: string
   value: string
   onChange: (v: string) => void
+  isPost?: boolean
 }) {
   return (
     <div>
@@ -362,16 +376,16 @@ function TemplateEditor({
         <span
           className="text-xs font-medium px-2 py-0.5 rounded"
           style={{
-            background: 'rgba(53, 79, 82, 0.2)',
-            border: '1px solid #354F52',
-            color: '#B8CFC4',
+            background: isPost ? 'rgba(167, 139, 250, 0.12)' : 'rgba(53, 79, 82, 0.2)',
+            border: `1px solid ${isPost ? 'rgba(167, 139, 250, 0.3)' : '#354F52'}`,
+            color: isPost ? '#A78BFA' : '#B8CFC4',
             fontFamily: "'IBM Plex Mono', monospace",
           }}
         >
           {label}
         </span>
       </div>
-      <p className="text-[11px] mb-1.5" style={{ color: '#4a6a6e' }}>
+      <p className="text-[11px] mb-1.5" style={{ color: isPost ? '#6B5A8E' : '#4a6a6e' }}>
         {description}
       </p>
       <textarea
@@ -381,11 +395,117 @@ function TemplateEditor({
         className="w-full text-xs leading-relaxed px-3 py-2.5 rounded-md outline-none resize-y"
         style={{
           background: '#0a0f0f',
-          border: '1px solid #1e2e2e',
+          border: `1px solid ${isPost ? 'rgba(167, 139, 250, 0.12)' : '#1e2e2e'}`,
           color: '#e8f0ed',
           fontFamily: "'IBM Plex Sans', sans-serif",
         }}
       />
+    </div>
+  )
+}
+
+// ── Post-Conference Template Settings ────────────────────
+
+function PostConferenceTemplateSettings({
+  templates,
+  onChange,
+}: {
+  templates: AppSettings['postConferenceTemplates']
+  onChange: (t: AppSettings['postConferenceTemplates']) => void
+}) {
+  const update = (key: keyof typeof templates, val: string) => {
+    onChange({ ...templates, [key]: val })
+  }
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h3
+          className="text-xs uppercase tracking-widest mb-1"
+          style={{ color: '#A78BFA', fontFamily: "'IBM Plex Mono', monospace" }}
+        >
+          Post-Conference Follow-up Templates
+        </h3>
+        <p className="text-xs" style={{ color: '#6B5A8E' }}>
+          Placeholders: <code style={{ color: '#A78BFA' }}>[First Name]</code>{' '}
+          <code style={{ color: '#A78BFA' }}>[Company]</code>{' '}
+          <code style={{ color: '#A78BFA' }}>[conference name]</code>{' '}
+          <code style={{ color: '#A78BFA' }}>[specific finding]</code>{' '}
+          <code style={{ color: '#A78BFA' }}>[link]</code>
+        </p>
+      </div>
+
+      {/* Hot lead section */}
+      <div
+        className="p-3 rounded-lg space-y-4"
+        style={{ background: 'rgba(239, 68, 68, 0.04)', border: '1px solid rgba(239, 68, 68, 0.1)' }}
+      >
+        <p className="text-[10px] uppercase tracking-widest font-bold" style={{ color: '#f87171', fontFamily: "'IBM Plex Mono', monospace" }}>
+          Hot Leads — Office hours / real pain conversation
+        </p>
+        <TemplateEditor
+          label="Hot — Day +1"
+          description="Reference the specific finding from the office hours review. Attach review output."
+          value={templates.hotDay1}
+          onChange={(v) => update('hotDay1', v)}
+          isPost
+        />
+        <TemplateEditor
+          label="Hot — Day +5"
+          description="Circle back, suggest sharing with QA team, link to conference content piece."
+          value={templates.hotDay5}
+          onChange={(v) => update('hotDay5', v)}
+          isPost
+        />
+        <TemplateEditor
+          label="Hot — Day +12"
+          description="Last note. Offer Loom walkthrough instead of live call. Reference actual conversation."
+          value={templates.hotDay12}
+          onChange={(v) => update('hotDay12', v)}
+          isPost
+        />
+      </div>
+
+      {/* Warm lead section */}
+      <div
+        className="p-3 rounded-lg space-y-4"
+        style={{ background: 'rgba(212, 165, 74, 0.04)', border: '1px solid rgba(212, 165, 74, 0.1)' }}
+      >
+        <p className="text-[10px] uppercase tracking-widest font-bold" style={{ color: '#d4a54a', fontFamily: "'IBM Plex Mono', monospace" }}>
+          Warm Leads — Good conversation, showed interest
+        </p>
+        <TemplateEditor
+          label="Warm — Day +1"
+          description="Personal email referencing the conversation. Share relevant case study."
+          value={templates.warmDay1}
+          onChange={(v) => update('warmDay1', v)}
+          isPost
+        />
+        <TemplateEditor
+          label="Warm — Day +7"
+          description="Content piece follow-up. No pitch, just relevant content."
+          value={templates.warmDay7}
+          onChange={(v) => update('warmDay7', v)}
+          isPost
+        />
+      </div>
+
+      {/* Cold lead section */}
+      <div
+        className="p-3 rounded-lg space-y-4"
+        style={{ background: 'rgba(107, 114, 128, 0.04)', border: '1px solid rgba(107, 114, 128, 0.1)' }}
+      >
+        <p className="text-[10px] uppercase tracking-widest font-bold" style={{ color: '#9ca3af', fontFamily: "'IBM Plex Mono', monospace" }}>
+          Cold Leads — Card drop, brief hallway exchange
+        </p>
+        <TemplateEditor
+          label="Cold — Day +2"
+          description="Brief intro to product, 90-second overview link. No hard ask."
+          value={templates.coldDay2}
+          onChange={(v) => update('coldDay2', v)}
+          isPost
+        />
+      </div>
     </div>
   )
 }
