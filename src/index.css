@@ -1,0 +1,35 @@
+@import "https://fonts.googleapis.com/css2?family=Michroma&family=IBM+Plex+Mono:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap";
+@import "tailwindcss";
+
+/*
+  Structured brand color system:
+  - #0a0f0f  = page background (near-black with teal undertone)
+  - #0f1717  = card background
+  - #162020  = input fields
+  - #1e2e2e  = borders
+  - #4a6a6e  = muted text
+  - #354F52  = brand teal (Pantone — primary accent)
+  - #B8CFC4  = sage green (logo color — highlights, active states)
+  - #e8f0ed  = bright text (warm white with green tint)
+  - #5ba3a8  = light teal (links, secondary accent)
+  - #d4a54a  = amber (warnings, medium priority)
+  - #c45c5c  = red (errors)
+
+  Fonts:
+  - Michroma = brand name only (geometric sans-serif)
+  - IBM Plex Mono = labels, data, monospace UI
+  - IBM Plex Sans = body text
+*/
+
+body {
+  margin: 0;
+  background: #0a0f0f;
+  color: #e8f0ed;
+  font-family: 'IBM Plex Sans', sans-serif;
+}
+
+/* Subtle dot grid behind everything */
+.dot-grid {
+  background-image: radial-gradient(circle, #1e2e2e 1px, transparent 1px);
+  background-size: 24px 24px;
+}
